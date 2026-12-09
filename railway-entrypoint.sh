@@ -32,7 +32,7 @@ export OPENCLAW_GATEWAY_TOKEN
 # and session folders without running the guided onboarding.
 if [ ! -f "${OPENCLAW_HOME}/openclaw.json" ] && [ ! -f "${OPENCLAW_HOME}/config.json" ]; then
   echo "[entrypoint] no config found — creating baseline"
-  openclaw setup --baseline --non-interactive --accept-risk || true
+  openclaw setup --baseline || true
 fi
 
 echo "[entrypoint] starting gateway on 0.0.0.0:${OPENCLAW_GATEWAY_PORT}"
