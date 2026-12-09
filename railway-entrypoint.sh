@@ -35,5 +35,17 @@ if [ ! -f "${OPENCLAW_HOME}/openclaw.json" ] && [ ! -f "${OPENCLAW_HOME}/config.
   openclaw setup --baseline || true
 fi
 
+# OpenClaw 2026.12 rejects every gateway-authenticated route (POST /tools/invoke, the Control UI
+# socket) that arrives with proxy-shaped headers unless the proxy's source address is listed in
+# gateway.trustedProxies: "403 proxy_attribution_required". Railway's edge reaches the container
+# from the 100.64.0.0/10 range and rewrites X-Forwarded-For, so that range is the narrow allowlist.
+# Written on every boot so it also lands on volumes created before the setting existed; set
+# OPENCLAW_TRUSTED_PROXIES (comma-separated CIDRs or addresses) to use a different list.
+TRUSTED_PROXIES="${OPENCLAW_TRUSTED_PROXIES:-100.64.0.0/10}"
+TRUSTED_JSON="[\"$(printf '%s' "$TRUSTED_PROXIES" | sed 's/[[:space:]]//g; s/,/","/g')\"]"
+openclaw config set gateway.trustedProxies "$TRUSTED_JSON" --strict-json \
+  && echo "[entrypoint] gateway.trustedProxies = $TRUSTED_JSON" \
+  || echo "[entrypoint] WARNING: could not set gateway.trustedProxies; routes behind the Railway edge answer 403"
+
 echo "[entrypoint] starting gateway on 0.0.0.0:${OPENCLAW_GATEWAY_PORT}"
 exec openclaw gateway run --force
