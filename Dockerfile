@@ -4,9 +4,11 @@
 # systemd in an unprivileged container buys nothing here, and the value is `nix run` / `nix profile
 # add` being available to the agent at runtime.
 #
-# Digest-pinned deliberately. `latest` moves, and a published template is read at deploy time by
-# strangers who did not choose the version.
-FROM nixos/nix@sha256:7a007c766426c1877758ddc5cb87a965ac131fc78c582ce0083d922d51ae945c
+# Rolling on purpose. nixos/nix publishes only `latest` and exact x.y.z tags (no :2 line tag), and
+# this wrapper is rebuilt every Monday, so the published :latest wrapper carries the newest nix as
+# of that build.
+# upstream: none base image is the nix package manager, not the app (openclaw is installed from npm below)
+FROM nixos/nix:latest
 
 ENV NIX_CONFIG="experimental-features = nix-command flakes"
 
@@ -26,7 +28,10 @@ RUN nix profile add \
 ENV PATH=/root/.nix-profile/bin:/opt/npm/bin:$PATH \
     NPM_CONFIG_PREFIX=/opt/npm
 
-ARG OPENCLAW_VERSION=2026.7.1-2
+# OpenClaw is CalVer (2026.12.5), so its "major" is the year and a line pin would roll over on
+# 1 January. The wrapper tracks the npm `latest` dist-tag instead. The weekly build resolves that
+# tag to a version number and passes it here, which also changes the layer cache key.
+ARG OPENCLAW_VERSION=latest
 RUN mkdir -p /opt/npm && npm install -g --no-fund --no-audit "openclaw@${OPENCLAW_VERSION}"
 
 # Everything stateful lives under /home/node so ONE volume covers it. Upstream splits state across
